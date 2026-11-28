@@ -1,10 +1,13 @@
 package mipalomita.modelo;
 
 import mipalomita.pago.MetodoPago;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 public class Venta {
-    private LocalDate fecha;
+    private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+    private LocalDateTime fecha;
     private Carrito carrito;
     private MetodoPago metodoPago;
     private double montoPagado;
@@ -13,7 +16,7 @@ public class Venta {
     private Boleta boleta;
 
     public Venta(Carrito carrito, MetodoPago metodoPago, double montoPagado) {
-        this.fecha = LocalDate.now();
+        this.fecha = LocalDateTime.now();
         this.carrito = carrito;
         this.metodoPago = metodoPago;
         this.montoPagado = montoPagado;
@@ -49,8 +52,11 @@ public class Venta {
         return true;
     }
 
-    public LocalDate getFecha() { 
+    public LocalDateTime getFecha() { 
         return fecha; 
+    }
+    public String getFechaTexto() {
+        return fecha.format(FORMATO);
     }
     public Carrito getCarrito() { 
         return carrito; 

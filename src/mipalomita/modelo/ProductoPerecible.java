@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 public class ProductoPerecible extends Producto {
-    private static final int DIAS_AVISO = 7;  // días antes de vencer para avisar
+    public static final int DIAS_AVISO = 7;  // días antes de vencer para avisar
 
     private LocalDate fechaVencimiento;
 

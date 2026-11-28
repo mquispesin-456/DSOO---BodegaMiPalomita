@@ -1,5 +1,6 @@
 package mipalomita.gui;
 
+import mipalomita.gestion.HistorialVentas;
 import mipalomita.gestion.Inventario;
 import mipalomita.modelo.Carrito;
 import mipalomita.modelo.ItemVenta;
@@ -15,7 +16,9 @@ import java.awt.event.*;
 
 public class PanelVenta extends JPanel implements ActionListener {
     private Inventario inventario;
+    private HistorialVentas historial;
     private Carrito carrito;
+    private Runnable alCobrar;   // aviso a la ventana principal tras una venta
 
     private JTextField txtCodigo;
     private JTextField txtCantidad;
@@ -32,8 +35,9 @@ public class PanelVenta extends JPanel implements ActionListener {
     private JButton btnCobrar;
     private JTextArea areaBoleta;
 
-    public PanelVenta(Inventario inventario) {
+    public PanelVenta(Inventario inventario, HistorialVentas historial) {
         this.inventario = inventario;
+        this.historial = historial;
         this.carrito = new Carrito();
 
         setLayout(new BorderLayout());
@@ -46,6 +50,7 @@ public class PanelVenta extends JPanel implements ActionListener {
         btnVaciar = new JButton("Vaciar");
         areaCarrito = new JTextArea();
         areaCarrito.setEditable(false);
+        areaCarrito.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
         lblTotal = new JLabel("Total: S/ 0.00", JLabel.CENTER);
 
         rbEfectivo = new JRadioButton("Efectivo", true);
@@ -57,6 +62,7 @@ public class PanelVenta extends JPanel implements ActionListener {
         btnCobrar = new JButton("Cobrar");
         areaBoleta = new JTextArea(15, 28);
         areaBoleta.setEditable(false);
+        areaBoleta.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
 
         JPanel panelPago = new JPanel(new FlowLayout(FlowLayout.CENTER));
         panelPago.add(new JLabel("Pago:"));
@@ -81,8 +87,8 @@ public class PanelVenta extends JPanel implements ActionListener {
 
         add(panelSuperior, BorderLayout.NORTH);
         add(panelInferior, BorderLayout.SOUTH);
-        add(areaBoleta, BorderLayout.EAST);
-        add(areaCarrito, BorderLayout.CENTER);
+        add(new JScrollPane(areaBoleta), BorderLayout.EAST);
+        add(new JScrollPane(areaCarrito), BorderLayout.CENTER);
 
         btnAgregar.addActionListener(this);
         btnQuitar.addActionListener(this);
@@ -210,9 +216,13 @@ public class PanelVenta extends JPanel implements ActionListener {
         if (venta.confirmarVenta()) {
             // Venta exitosa: mostrar la boleta y empezar un carrito nuevo
             areaBoleta.setText(venta.getBoleta().generar());
+            historial.registrar(venta);
             carrito = new Carrito();      // NO usar vaciar(): la venta guarda el carrito anterior
             txtMonto.setText("");
             actualizarVista();
+            if (alCobrar != null) {
+                alCobrar.run();           // la ventana refresca stock, historial y alertas
+            }
         } else {
             // venta fallida: el carrito se queda como estaba
             JOptionPane.showMessageDialog(null, "No se pudo cobrar: el monto no alcanza o no hay stock suficiente.");
@@ -228,6 +238,10 @@ public class PanelVenta extends JPanel implements ActionListener {
 
         areaCarrito.setText(texto);
         lblTotal.setText("Total: S/ " + String.format("%.2f", carrito.calcularTotal()));
+    }
+
+    public void setAlCobrar(Runnable alCobrar) {
+        this.alCobrar = alCobrar;
     }
 
     public Carrito getCarrito() {

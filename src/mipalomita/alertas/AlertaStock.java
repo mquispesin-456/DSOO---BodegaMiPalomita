@@ -16,4 +16,9 @@ public class AlertaStock implements Alertable {
         return "STOCK BAJO: " + producto.getNombre() + " tiene " + producto.getStock()
                 + " unidades (mínimo: " + producto.getStockMinimo() + ")";
     }
+
+    @Override
+    public String getTipo() {
+        return "Stock bajo";
+    }
 }

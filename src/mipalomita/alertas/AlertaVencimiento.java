@@ -14,14 +14,23 @@ public class AlertaVencimiento implements Alertable {
         this.diasAviso = diasAviso;
     }
 
+    private long diasParaVencer() {
+        return ChronoUnit.DAYS.between(LocalDate.now(), producto.getFechaVencimiento());
+    }
+
     @Override
     public String generarAlerta() {
-        long dias = ChronoUnit.DAYS.between(LocalDate.now(), producto.getFechaVencimiento());
+        long dias = diasParaVencer();
         if (dias < 0)
             return "VENCIDO: " + producto.getNombre();
         if (dias <= diasAviso)
             return "POR VENCER: " + producto.getNombre()
                     + " vence en " + dias + " día(s)";
         return "";
+    }
+
+    @Override
+    public String getTipo() {
+        return diasParaVencer() < 0 ? "Vencido" : "Por vencer";
     }
 }

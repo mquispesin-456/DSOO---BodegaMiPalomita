@@ -18,7 +18,7 @@ public class Boleta {
     public String generar() {
         String texto = "BODEGA MIPALOMITA\n";
         texto += "Boleta N° " + numero + "\n";
-        texto += "Fecha: " + venta.getFecha() + "\n";
+        texto += "Fecha: " + venta.getFechaTexto() + "\n";
         texto += "------------------------------\n";
 
         for (ItemVenta i : venta.getCarrito().getItems()) {

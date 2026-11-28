@@ -23,6 +23,8 @@ public class PanelProductos extends JPanel {
 
     private JComboBox<String> cmbOrden;
 
+    private Runnable alCambiar;   // aviso a la ventana principal cuando cambia el inventario
+
     public PanelProductos(Inventario inventario) {
         this.inventario = inventario;
         setLayout(new BorderLayout(10, 10));
@@ -218,6 +220,7 @@ public class PanelProductos extends JPanel {
             return;
         }
         actualizarTabla();
+        avisarCambio();
         limpiarFormulario();
         JOptionPane.showMessageDialog(this, "Producto agregado: " + nombre,
                 "Productos", JOptionPane.INFORMATION_MESSAGE);
@@ -244,8 +247,19 @@ public class PanelProductos extends JPanel {
                 return;
             }
             actualizarTabla();
+            avisarCambio();
         } catch (NumberFormatException e) {
             mostrarError("Ingresa un número entero válido.");
+        }
+    }
+
+    public void setAlCambiar(Runnable alCambiar) {
+        this.alCambiar = alCambiar;
+    }
+
+    private void avisarCambio() {
+        if (alCambiar != null) {
+            alCambiar.run();
         }
     }
 

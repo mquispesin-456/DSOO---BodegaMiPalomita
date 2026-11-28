@@ -80,6 +80,14 @@ public class Carrito {
         return total;
     }
 
+    public int getCantidadUnidades() {
+        int unidades = 0;
+        for (ItemVenta i : items) {
+            unidades += i.getCantidad();
+        }
+        return unidades;
+    }
+
     public ArrayList<ItemVenta> getItems() {
         return items;
     }
