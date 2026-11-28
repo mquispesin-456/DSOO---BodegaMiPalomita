@@ -10,9 +10,10 @@ public class PruebaPanelVenta extends JFrame {
         Inventario inv = new Inventario();
         inv.agregarProducto(new ProductoNoPerecible("A01", "Arroz", 4.50, 30, 10));
         inv.agregarProducto(new ProductoNoPerecible("F01", "Fideos", 3.00, 12, 10));
+        inv.agregarProducto(new ProductoNoPerecible("S01", "Sal", 1.50, 2, 5));   // stock bajo, para probar el aviso
 
         setTitle("Prueba - Panel de venta");
-        setSize(600, 400);
+        setSize(1000, 400);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         add(new PanelVenta(inv));
         setVisible(true); 

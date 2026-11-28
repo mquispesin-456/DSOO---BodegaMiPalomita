@@ -4,6 +4,11 @@ import mipalomita.gestion.Inventario;
 import mipalomita.modelo.Carrito;
 import mipalomita.modelo.ItemVenta;
 import mipalomita.modelo.Producto;
+import mipalomita.modelo.Venta;
+import mipalomita.pago.MetodoPago;
+import mipalomita.pago.PagoEfectivo;
+import mipalomita.pago.PagoYape;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
@@ -19,6 +24,13 @@ public class PanelVenta extends JPanel implements ActionListener {
     private JButton btnVaciar;
     private JTextArea areaCarrito;
     private JLabel lblTotal;
+
+    private JRadioButton rbEfectivo;
+    private JRadioButton rbYape;
+    private ButtonGroup grupoPago;
+    private JTextField txtMonto;
+    private JButton btnCobrar;
+    private JTextArea areaBoleta;
 
     public PanelVenta(Inventario inventario) {
         this.inventario = inventario;
@@ -36,6 +48,24 @@ public class PanelVenta extends JPanel implements ActionListener {
         areaCarrito.setEditable(false);
         lblTotal = new JLabel("Total: S/ 0.00", JLabel.CENTER);
 
+        rbEfectivo = new JRadioButton("Efectivo", true);
+        rbYape = new JRadioButton("Yape", false);
+        grupoPago = new ButtonGroup();
+        grupoPago.add(rbEfectivo);
+        grupoPago.add(rbYape);
+        txtMonto = new JTextField("", 6);
+        btnCobrar = new JButton("Cobrar");
+        areaBoleta = new JTextArea(15, 28);
+        areaBoleta.setEditable(false);
+
+        JPanel panelPago = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        panelPago.add(new JLabel("Pago:"));
+        panelPago.add(rbEfectivo);
+        panelPago.add(rbYape);
+        panelPago.add(new JLabel("Monto recibido:"));
+        panelPago.add(txtMonto);
+        panelPago.add(btnCobrar);
+
         JPanel panelSuperior = new JPanel(new FlowLayout(FlowLayout.LEFT));
         panelSuperior.add(new JLabel("Codigo:"));
         panelSuperior.add(txtCodigo);
@@ -45,15 +75,22 @@ public class PanelVenta extends JPanel implements ActionListener {
         panelSuperior.add(btnQuitar);
         panelSuperior.add(btnVaciar);
 
+        JPanel panelInferior = new JPanel(new BorderLayout());
+        panelInferior.add(lblTotal, BorderLayout.NORTH);
+        panelInferior.add(panelPago, BorderLayout.CENTER);
+
         add(panelSuperior, BorderLayout.NORTH);
+        add(panelInferior, BorderLayout.SOUTH);
+        add(areaBoleta, BorderLayout.EAST);
         add(areaCarrito, BorderLayout.CENTER);
-        add(lblTotal, BorderLayout.SOUTH);
 
         btnAgregar.addActionListener(this);
         btnQuitar.addActionListener(this);
         btnVaciar.addActionListener(this);
         txtCantidad.addActionListener(this);
-
+        btnCobrar.addActionListener(this);
+        rbEfectivo.addActionListener(this);
+        rbYape.addActionListener(this);
         actualizarVista();
     }
 
@@ -68,6 +105,13 @@ public class PanelVenta extends JPanel implements ActionListener {
         } else if (e.getSource() == btnVaciar) {
             carrito.vaciar();
             actualizarVista();
+        } else if (e.getSource() == btnCobrar) {
+            cobrar();
+        } else if (e.getSource() == rbYape) {
+            txtMonto.setEnabled(false);      // se cobra el total exacto en yape
+            txtMonto.setText("");
+        } else if (e.getSource() == rbEfectivo) {
+            txtMonto.setEnabled(true);
         }
     }
 
@@ -132,6 +176,46 @@ public class PanelVenta extends JPanel implements ActionListener {
         }
         else {
             JOptionPane.showMessageDialog(null, "Ese producto no está en el carrito o la cantidad es inválida.");
+        }
+    }
+
+    private void cobrar() {
+        // verficar si el carrito esta vacío
+        if (carrito.getItems().isEmpty()) {
+            JOptionPane.showMessageDialog(null, "El carrito está vacío.");
+            return;
+        }
+
+        // Elegir el método de pago
+        MetodoPago metodo;
+        double monto;
+
+        if (rbYape.isSelected()) {
+            metodo = new PagoYape();
+            monto = carrito.calcularTotal();
+        } else {
+            metodo = new PagoEfectivo();
+            // leer el monto recibido (tomando en cuenta los decimales tambien)
+            try {
+                monto = Double.parseDouble(txtMonto.getText().trim().replace(',', '.'));
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(null, "El monto debe ser un número, por ejemplo 20 o 20.50");
+                return;
+            }
+        }
+
+        // crear la venta y confirmarla
+        Venta venta = new Venta(carrito, metodo, monto);
+
+        if (venta.confirmarVenta()) {
+            // Venta exitosa: mostrar la boleta y empezar un carrito nuevo
+            areaBoleta.setText(venta.getBoleta().generar());
+            carrito = new Carrito();      // NO usar vaciar(): la venta guarda el carrito anterior
+            txtMonto.setText("");
+            actualizarVista();
+        } else {
+            // venta fallida: el carrito se queda como estaba
+            JOptionPane.showMessageDialog(null, "No se pudo cobrar: el monto no alcanza o no hay stock suficiente.");
         }
     }
 
