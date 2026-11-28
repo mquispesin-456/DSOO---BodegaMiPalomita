@@ -21,6 +21,8 @@ public class PanelProductos extends JPanel {
     private JTextField txtCodigo, txtNombre, txtPrecio, txtStock, txtStockMin, txtFecha;
     private JComboBox<String> cmbTipo;
 
+    private JComboBox<String> cmbOrden;
+
     public PanelProductos(Inventario inventario) {
         this.inventario = inventario;
         setLayout(new BorderLayout(10, 10));
@@ -50,12 +52,17 @@ public class PanelProductos extends JPanel {
         JButton btnReponer = new JButton("Reponer stock");
         btnReponer.addActionListener(e -> reponerStock());
 
+        cmbOrden = new JComboBox<>(new String[]{"Nombre (A-Z)", "Stock (menor a mayor)"});
+        cmbOrden.addActionListener(e -> actualizarTabla());
+
         JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT));
         panel.add(new JLabel("Código:"));
         panel.add(txtBuscar);
         panel.add(btnBuscar);
         panel.add(btnTodos);
         panel.add(btnReponer);
+        panel.add(new JLabel("Ordenar por:"));
+        panel.add(cmbOrden);
         return panel;
     }
 
@@ -115,7 +122,11 @@ public class PanelProductos extends JPanel {
 
     // Público: la ventana principal puede llamarlo al cambiar de pestaña
     public void actualizarTabla() {
-        cargarTabla(inventario.ordenarPorNombre());
+        if (cmbOrden != null && cmbOrden.getSelectedIndex() == 1) {
+            cargarTabla(inventario.ordenarPorStock());
+        } else {
+            cargarTabla(inventario.ordenarPorNombre());
+        }
     }
 
     private void cargarTabla(Producto[] lista) {
