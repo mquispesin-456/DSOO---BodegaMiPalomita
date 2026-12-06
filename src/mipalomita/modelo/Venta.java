@@ -22,6 +22,18 @@ public class Venta {
         this.montoPagado = montoPagado;
     }
 
+    // Para reconstruir una venta ya hecha (desde la base de datos)
+    public Venta(LocalDateTime fecha, Carrito carrito, MetodoPago metodoPago,
+                 double montoPagado, double total, double vuelto, int numeroBoleta) {
+        this.fecha = fecha;
+        this.carrito = carrito;
+        this.metodoPago = metodoPago;
+        this.montoPagado = montoPagado;
+        this.total = total;
+        this.vuelto = vuelto;
+        this.boleta = new Boleta(this, numeroBoleta);
+    }
+
     // Devuelve true si la venta se realizo, false si no (carrito vacío, dinero insuficiente o ya no hay stock)
     public boolean confirmarVenta() {
         if (carrito.getItems().isEmpty()) {

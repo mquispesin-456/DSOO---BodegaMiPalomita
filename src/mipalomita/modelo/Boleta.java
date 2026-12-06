@@ -5,10 +5,21 @@ public class Boleta {
     private int numero;
     private Venta venta;
 
+    // Venta nueva
     public Boleta(Venta venta) {
         contador++;
         this.numero = contador;
         this.venta = venta;
+    }
+
+    // Venta vieja cargada desde la base de datos
+    public Boleta(Venta venta, int numero) {
+        this.numero = numero;
+        this.venta = venta;
+    }
+
+    public static void setContador(int ultimoNumero) {
+        contador = ultimoNumero;
     }
 
     public int getNumero() {

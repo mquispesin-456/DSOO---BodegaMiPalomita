@@ -37,6 +37,11 @@ public class Carrito {
         return true;
     }
 
+    //reconstruir ventas viejas desde la base de datos
+    public void agregarItemHistorico(Producto p, int cantidad) {
+        items.add(new ItemVenta(p, cantidad));
+    }
+
     //quitar el producto completo del carrito
     public boolean quitarItem(String codigo){
         for(ItemVenta i : items) {
