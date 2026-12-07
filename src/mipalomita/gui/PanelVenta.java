@@ -135,20 +135,20 @@ public class PanelVenta extends JPanel implements ActionListener {
         int cantidad;
 
         if (codigo.isEmpty()) {
-            JOptionPane.showMessageDialog(null, "Escribe el código del producto.");
+            JOptionPane.showMessageDialog(this, "Escribe el código del producto.");
             return;
         }
 
         try{
             cantidad = Integer.parseInt(txtCantidad.getText().trim());
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(null, "La cantidad debe ser un número entero");
+            JOptionPane.showMessageDialog(this, "La cantidad debe ser un número entero");
             return;
         }
 
         Producto p = inventario.buscarPorCodigo(codigo);
         if(p == null) {
-            JOptionPane.showMessageDialog(null, "El producto no existe");
+            JOptionPane.showMessageDialog(this, "El producto no existe");
             return;
         }
 
@@ -156,16 +156,16 @@ public class PanelVenta extends JPanel implements ActionListener {
             actualizarVista();
             txtCodigo.setText("");
             txtCantidad.setText("");
+            txtCodigo.requestFocus();
         } else {
-            JOptionPane.showMessageDialog(null, "Cantidad invalida o sin stock disponible (stock: " + p.getStock() + ")");
-
+            JOptionPane.showMessageDialog(this, "Cantidad invalida o sin stock disponible (stock: " + p.getStock() + ")");
         }
     }
 
     private void quitar() {
         String codigo = txtCodigo.getText().trim();
         if (codigo.isEmpty()) {
-            JOptionPane.showMessageDialog(null, "Escribe el código del producto.");
+            JOptionPane.showMessageDialog(this, "Escribe el código del producto.");
             return;
         }
 
@@ -178,7 +178,7 @@ public class PanelVenta extends JPanel implements ActionListener {
             try {
                 cantidad = Integer.parseInt(textoCantidad);
             } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(null, "La cantidad debe ser un número entero");
+                JOptionPane.showMessageDialog(this, "La cantidad debe ser un número entero");
                 return;
             }
             quitado = carrito.quitarItem(codigo, cantidad);
@@ -188,16 +188,17 @@ public class PanelVenta extends JPanel implements ActionListener {
             actualizarVista();
             txtCodigo.setText("");
             txtCantidad.setText("");
+            txtCodigo.requestFocus();
         }
         else {
-            JOptionPane.showMessageDialog(null, "Ese producto no está en el carrito o la cantidad es inválida.");
+            JOptionPane.showMessageDialog(this, "Ese producto no está en el carrito o la cantidad es inválida.");
         }
     }
 
     private void cobrar() {
         // verficar si el carrito esta vacío
         if (carrito.getItems().isEmpty()) {
-            JOptionPane.showMessageDialog(null, "El carrito está vacío.");
+            JOptionPane.showMessageDialog(this, "El carrito está vacío.");
             return;
         }
 
@@ -219,12 +220,13 @@ public class PanelVenta extends JPanel implements ActionListener {
             }
         }
 
-        // crear la venta y confirmarla
+        // crear la venta y confirmarla (descuenta el stock en memoria)
         Venta venta = new Venta(carrito, metodo, monto);
 
         if (!venta.confirmarVenta()) {
             // venta fallida: el carrito se queda como estaba
             JOptionPane.showMessageDialog(null, "No se pudo cobrar: el monto no alcanza o no hay stock suficiente.");
+            return;
         }
 
         // 1. Guardar la venta en la base de datos
@@ -238,7 +240,7 @@ public class PanelVenta extends JPanel implements ActionListener {
             }
             Boleta.setContador(numero - 1);
             actualizarVista();
-            JOptionPane.showMessageDialog(null, "No se pudo guardar la venta en la base de datos:\n" + ex.getMessage());
+            JOptionPane.showMessageDialog(this, "No se pudo guardar la venta en la base de datos:\n" + ex.getMessage());
             return;
         }
 
@@ -248,23 +250,28 @@ public class PanelVenta extends JPanel implements ActionListener {
                 productoDAO.actualizarStock(i.getProducto().getCodigoProducto(), i.getProducto().getStock());
             }
         } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(null, "La venta se guardó, pero no se pudo actualizar el stock en la base de datos:\n" + ex.getMessage());
+            JOptionPane.showMessageDialog(this, "La venta se guardó, pero no se pudo actualizar el stock en la base de datos:\n" + ex.getMessage());
         }
 
         // 3. Guardar la boleta en archivo .txt
         if (!GuardadorBoleta.guardar(venta.getBoleta())) {
-            JOptionPane.showMessageDialog(null, "La venta se guardó, pero no se pudo escribir el archivo de la boleta.");
+            JOptionPane.showMessageDialog(this, "La venta se guardó, pero no se pudo escribir el archivo de la boleta.");
         }
 
         // Venta exitosa, mostrar la boleta y empezar un carrito nuevo
         areaBoleta.setText(venta.getBoleta().generar());
         historial.registrar(venta);
-        carrito = new Carrito();      // no se usa vaciar() ya que la venta guarda el carrito anterior
+        carrito = new Carrito();   // no se usa vaciar() ya que la venta guarda el carrito anterior
         txtMonto.setText("");
         actualizarVista();
         if (alCobrar != null) {
-            alCobrar.run();           // la ventana refresca stock, historial y alertas
+            alCobrar.run();  // la ventana refresca stock, historial y alertas
         }
+
+        //mensaje con el vuelto para el cajero
+        JOptionPane.showMessageDialog(this, "Venta N° " + venta.getBoleta().getNumero() + " registrada.\n"
+            + "Total: S/ " + String.format("%.2f", venta.getTotal()) + "\n" + "Vuelto: S/ " + String.format("%.2f", venta.getVuelto()));
+        txtCodigo.requestFocus();
     }
 
     private void actualizarVista() {
