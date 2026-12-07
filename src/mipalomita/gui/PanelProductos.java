@@ -281,17 +281,13 @@ public class PanelProductos extends JPanel {
         int stock;
         int stockMin;
         try {
-            inventario.agregarProducto(p);
-            try {
-                productoDAO.insertar(p);
-            } catch (SQLException ex) {
-                mostrarError("El producto se agregó, pero no se guardó en la base de datos:\n" + ex.getMessage());
-            }
-        } catch (IllegalArgumentException e) {
-            mostrarError(e.getMessage());
+            precio = Double.parseDouble(txtPrecio.getText().trim().replace(',', '.'));
+            stock = Integer.parseInt(txtStock.getText().trim());
+            stockMin = Integer.parseInt(txtStockMin.getText().trim());
+        } catch (NumberFormatException e) {
+            mostrarError("El precio, el stock y el stock minimo deben ser numeros validos.");
             return;
         }
-
         if (precio < 0 || stock < 0 || stockMin < 0) {
             mostrarError("Los valores no pueden ser negativos.");
             return;
@@ -313,6 +309,11 @@ public class PanelProductos extends JPanel {
 
         try {
             inventario.agregarProducto(p);
+            try {
+                productoDAO.insertar(p);
+            } catch (SQLException ex) {
+                mostrarError("El producto se agregó, pero no se guardó en la base de datos:\n" + ex.getMessage());
+            }
         } catch (IllegalArgumentException e) {
             mostrarError(e.getMessage());
             return;
@@ -323,7 +324,6 @@ public class PanelProductos extends JPanel {
         JOptionPane.showMessageDialog(this, "Producto agregado: " + nombre,
                 "Productos", JOptionPane.INFORMATION_MESSAGE);
     }
-
     private void reponerStock() {
         int fila = tabla.getSelectedRow();
         if (fila == -1) {
