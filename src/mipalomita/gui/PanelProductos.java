@@ -4,6 +4,8 @@ import mipalomita.gestion.Inventario;
 import mipalomita.modelo.Producto;
 import mipalomita.modelo.ProductoNoPerecible;
 import mipalomita.modelo.ProductoPerecible;
+import mipalomita.bd.ProductoDAO;
+import java.sql.SQLException;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -53,6 +55,8 @@ public class PanelProductos extends JPanel {
     private JComboBox<String> cmbTipo;
 
     private Runnable alCambiar;
+    
+    private ProductoDAO productoDAO = new ProductoDAO();
 
     public PanelProductos(Inventario inventario) {
         this.inventario = inventario;
@@ -277,13 +281,17 @@ public class PanelProductos extends JPanel {
         int stock;
         int stockMin;
         try {
-            precio = Double.parseDouble(txtPrecio.getText().trim().replace(',', '.'));
-            stock = Integer.parseInt(txtStock.getText().trim());
-            stockMin = Integer.parseInt(txtStockMin.getText().trim());
-        } catch (NumberFormatException e) {
-            mostrarError("El precio, el stock y el stock minimo deben ser numeros validos.");
+            inventario.agregarProducto(p);
+            try {
+                productoDAO.insertar(p);
+            } catch (SQLException ex) {
+                mostrarError("El producto se agregó, pero no se guardó en la base de datos:\n" + ex.getMessage());
+            }
+        } catch (IllegalArgumentException e) {
+            mostrarError(e.getMessage());
             return;
         }
+
         if (precio < 0 || stock < 0 || stockMin < 0) {
             mostrarError("Los valores no pueden ser negativos.");
             return;
@@ -338,6 +346,11 @@ public class PanelProductos extends JPanel {
             if (!p.aumentarStock(cantidad)) {
                 mostrarError("La cantidad debe ser mayor que 0.");
                 return;
+            }
+            try {
+                productoDAO.actualizarStock(p.getCodigoProducto(), p.getStock());
+            } catch (SQLException ex) {
+                mostrarError("El stock subió, pero no se guardó en la base de datos:\n" + ex.getMessage());
             }
             actualizarTabla();
             avisarCambio();
