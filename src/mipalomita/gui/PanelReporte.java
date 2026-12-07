@@ -5,106 +5,208 @@ import mipalomita.gestion.ReporteDiario;
 import mipalomita.gestion.ReporteDiario.ProductoVendido;
 import mipalomita.gestion.ReporteDiario.ResumenVenta;
 
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 
+/**
+ * Pestaña "Reportes": consulta diaria en PostgreSQL (ReporteDAO / ReporteDiario),
+ * ordenamiento de ventas, producto mas vendido y exportacion a archivo .txt.
+ *
+ * REFERENCIAS:
+ * - [Tema 06]: JPanel embebidos, BorderLayout, GridLayout, FlowLayout,
+ *   JTextField, JButton, JComboBox, JLabel, JOptionPane, Color RGB.
+ * - [Proyecto real]: ReporteDAO, ReporteDiario, compatibilidad con VentanaReporte.
+ * - [Conocimiento propio]: EstilosUI, IconosUI y JTable estilizadas en tarjetas.
+ */
 public class PanelReporte extends JPanel {
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private ReporteDAO reporteDAO = new ReporteDAO();
-    private ReporteDiario reporte;   // el último reporte consultado (null si aún no hay)
+    private ReporteDiario reporte;
 
     private JTextField txtFecha;
     private JButton btnHoy;
     private JButton btnConsultar;
     private JButton btnExportar;
     private JComboBox<String> cmbOrden;
-    private JLabel lblResumen;
+
+    private JLabel lblTotalDia;
+    private JLabel lblCantidadDia;
     private JLabel lblMasVendido;
+    private JLabel lblResumen;
+
     private DefaultTableModel modeloVentas;
     private DefaultTableModel modeloProductos;
 
     public PanelReporte() {
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        setLayout(new BorderLayout(14, 14));
+        setBackground(EstilosUI.FONDO_PRINCIPAL);
+        setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
 
-        // --- Parte de arriba: fecha, botones y resumen ---
-        txtFecha = new JTextField(LocalDate.now().format(FORMATO_FECHA), 9);
-        btnHoy = new JButton("Hoy");
-        btnConsultar = new JButton("Consultar");
-        btnExportar = new JButton("Exportar a archivo");
+        add(crearCabecera(), BorderLayout.NORTH);
+        add(crearCentro(), BorderLayout.CENTER);
+        add(crearProductosVendidos(), BorderLayout.SOUTH);
 
-        JPanel barra = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        barra.add(new JLabel("Fecha (dd/mm/aaaa):"));
-        barra.add(txtFecha);
-        barra.add(btnHoy);
-        barra.add(btnConsultar);
-        barra.add(btnExportar);
-
-        lblResumen = new JLabel(" ");
-        lblResumen.setFont(lblResumen.getFont().deriveFont(Font.BOLD, 14f));
-        lblMasVendido = new JLabel(" ");
-
-        JPanel norte = new JPanel(new GridLayout(3, 1));
-        norte.add(barra);
-        norte.add(lblResumen);
-        norte.add(lblMasVendido);
-
-        // --- Centro: tabla de ventas del día, con selector de orden ---
-        cmbOrden = new JComboBox<>(new String[]{
-            "Hora (más antigua primero)", "Total (mayor a menor)", "N° de boleta"});
-
-        modeloVentas = crearModelo(new String[]{"Boleta N°", "Hora", "Pago", "Unidades", "Total (S/)", "Vuelto (S/)"});
-        JTable tablaVentas = new JTable(modeloVentas);
-        tablaVentas.setRowHeight(24);
-
-        JPanel ordenar = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        ordenar.add(new JLabel("Ordenar ventas por:"));
-        ordenar.add(cmbOrden);
-
-        JPanel centro = new JPanel(new BorderLayout());
-        centro.add(ordenar, BorderLayout.NORTH);
-        centro.add(new JScrollPane(tablaVentas), BorderLayout.CENTER);
-        centro.setBorder(BorderFactory.createTitledBorder("Ventas del día"));
-
-        // --- Abajo: productos vendidos (el primero es el más vendido) ---
-        modeloProductos = crearModelo(new String[]{"Código", "Producto", "Unidades", "Monto (S/)"});
-        JTable tablaProductos = new JTable(modeloProductos);
-        tablaProductos.setRowHeight(24);
-        JScrollPane panelProductos = new JScrollPane(tablaProductos);
-        panelProductos.setBorder(BorderFactory.createTitledBorder("Productos vendidos (de más a menos)"));
-        panelProductos.setPreferredSize(new Dimension(0, 150));
-
-        add(norte, BorderLayout.NORTH);
-        add(centro, BorderLayout.CENTER);
-        add(panelProductos, BorderLayout.SOUTH);
-
-        // --- Eventos ---
         btnHoy.addActionListener(e -> {
             txtFecha.setText(LocalDate.now().format(FORMATO_FECHA));
             cargar(true);
         });
         btnConsultar.addActionListener(e -> cargar(true));
-        txtFecha.addActionListener(e -> cargar(true));          // también con Enter
+        txtFecha.addActionListener(e -> cargar(true));
         cmbOrden.addActionListener(e -> llenarTablaVentas());
         btnExportar.addActionListener(e -> exportar());
 
         cargar(false);
     }
 
-    // Público: la ventana principal lo llama cuando cambia algo (por ejemplo, después de una venta)
+    private JPanel crearCabecera() {
+        JPanel norte = new JPanel(new BorderLayout(10, 12));
+        norte.setOpaque(false);
+
+        JPanel filaTituloControles = new JPanel(new BorderLayout(10, 8));
+        filaTituloControles.setOpaque(false);
+
+        JPanel textos = new JPanel(new GridLayout(2, 1, 0, 2));
+        textos.setOpaque(false);
+        JLabel titulo = new JLabel("Reporte Diario de Ventas");
+        titulo.setIcon(IconosUI.crear(IconosUI.Tipo.REPORTES, 22, EstilosUI.VERDE_PRIMARIO));
+        titulo.setIconTextGap(10);
+        titulo.setFont(EstilosUI.FUENTE_TITULO);
+        titulo.setForeground(EstilosUI.TEXTO_OSCURO);
+
+        lblResumen = new JLabel("Consultando ventas del dia...");
+        lblResumen.setFont(EstilosUI.FUENTE_NORMAL);
+        lblResumen.setForeground(EstilosUI.TEXTO_SUAVE);
+        textos.add(titulo);
+        textos.add(lblResumen);
+
+        JPanel barra = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        barra.setOpaque(false);
+        JLabel lblFecha = new JLabel("Fecha (dd/mm/aaaa):");
+        lblFecha.setFont(EstilosUI.FUENTE_NORMAL);
+        lblFecha.setForeground(EstilosUI.TEXTO_OSCURO);
+
+        txtFecha = EstilosUI.campoTexto(9);
+        txtFecha.setText(LocalDate.now().format(FORMATO_FECHA));
+        btnHoy = EstilosUI.botonSecundario("Hoy");
+        btnConsultar = EstilosUI.botonSecundario("Consultar");
+        btnExportar = EstilosUI.botonSolido("Exportar a archivo", EstilosUI.VERDE_PRIMARIO, Color.WHITE);
+
+        barra.add(lblFecha);
+        barra.add(txtFecha);
+        barra.add(btnHoy);
+        barra.add(btnConsultar);
+        barra.add(btnExportar);
+
+        filaTituloControles.add(textos, BorderLayout.WEST);
+        filaTituloControles.add(barra, BorderLayout.EAST);
+
+        // Tarjetas KPI superiores
+        JPanel filaKpis = new JPanel(new GridLayout(1, 3, 14, 14));
+        filaKpis.setOpaque(false);
+
+        lblTotalDia = new JLabel("S/ 0.00");
+        lblCantidadDia = new JLabel("0 ventas");
+        lblMasVendido = new JLabel("Sin datos");
+
+        filaKpis.add(crearTarjetaKpi("Total vendido en la fecha", lblTotalDia, EstilosUI.VERDE_PRIMARIO));
+        filaKpis.add(crearTarjetaKpi("Cantidad de ventas", lblCantidadDia, EstilosUI.TEXTO_OSCURO));
+        filaKpis.add(crearTarjetaKpi("Producto mas vendido", lblMasVendido, EstilosUI.MORADO_YAPE));
+
+        norte.add(filaTituloControles, BorderLayout.NORTH);
+        norte.add(filaKpis, BorderLayout.SOUTH);
+        return norte;
+    }
+
+    private JPanel crearTarjetaKpi(String titulo, JLabel valor, Color colorValor) {
+        JPanel card = EstilosUI.crearTarjeta(12);
+        card.setLayout(new GridLayout(2, 1, 0, 4));
+        JLabel lblT = new JLabel(titulo);
+        lblT.setFont(EstilosUI.FUENTE_NORMAL);
+        lblT.setForeground(EstilosUI.TEXTO_SUAVE);
+        valor.setFont(EstilosUI.FUENTE_SUBTITULO);
+        valor.setForeground(colorValor);
+        card.add(lblT);
+        card.add(valor);
+        return card;
+    }
+
+    private JPanel crearCentro() {
+        JPanel centro = EstilosUI.crearTarjeta(12);
+        centro.setLayout(new BorderLayout(0, 10));
+
+        JPanel barraTabla = new JPanel(new BorderLayout());
+        barraTabla.setOpaque(false);
+
+        JLabel lblTitulo = new JLabel("Ventas del dia");
+        lblTitulo.setFont(EstilosUI.FUENTE_SUBTITULO);
+        lblTitulo.setForeground(EstilosUI.TEXTO_OSCURO);
+
+        JPanel ordenar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        ordenar.setOpaque(false);
+        JLabel lblOrden = new JLabel("Ordenar ventas por:");
+        lblOrden.setFont(EstilosUI.FUENTE_NORMAL);
+        lblOrden.setForeground(EstilosUI.TEXTO_OSCURO);
+
+        cmbOrden = new JComboBox<>(new String[]{
+            "Hora (mas antigua primero)", "Total (mayor a menor)", "N° de boleta"});
+        cmbOrden.setFont(EstilosUI.FUENTE_NORMAL);
+
+        ordenar.add(lblOrden);
+        ordenar.add(cmbOrden);
+
+        barraTabla.add(lblTitulo, BorderLayout.WEST);
+        barraTabla.add(ordenar, BorderLayout.EAST);
+
+        modeloVentas = crearModelo(new String[]{"Boleta N°", "Hora", "Pago", "Unidades", "Total (S/)", "Vuelto (S/)"});
+        JTable tablaVentas = new JTable(modeloVentas);
+        EstilosUI.estilizarTabla(tablaVentas);
+
+        centro.add(barraTabla, BorderLayout.NORTH);
+        centro.add(new JScrollPane(tablaVentas), BorderLayout.CENTER);
+        return centro;
+    }
+
+    private JPanel crearProductosVendidos() {
+        JPanel panel = EstilosUI.crearTarjeta(12);
+        panel.setLayout(new BorderLayout(0, 8));
+        panel.setPreferredSize(new Dimension(0, 175));
+
+        JLabel lblTitulo = new JLabel("Productos vendidos (de mas a menos)");
+        lblTitulo.setFont(EstilosUI.FUENTE_SUBTITULO);
+        lblTitulo.setForeground(EstilosUI.TEXTO_OSCURO);
+
+        modeloProductos = crearModelo(new String[]{"Codigo", "Producto", "Unidades", "Monto (S/)"});
+        JTable tablaProductos = new JTable(modeloProductos);
+        EstilosUI.estilizarTabla(tablaProductos);
+
+        panel.add(lblTitulo, BorderLayout.NORTH);
+        panel.add(new JScrollPane(tablaProductos), BorderLayout.CENTER);
+        return panel;
+    }
+
     public void actualizar() {
         cargar(false);
     }
 
-    // Lee la fecha escrita, consulta la base de datos y muestra el reporte.
-    // avisar = true cuando el usuario apretó un botón (se muestran los mensajes de error)
     private void cargar(boolean avisar) {
         LocalDate fecha;
         try {
@@ -139,21 +241,25 @@ public class PanelReporte extends JPanel {
 
         if (reporte.getCantidadVentas() == 0) {
             lblResumen.setText("No hay ventas el " + reporte.getFechaTexto() + ".");
-            lblMasVendido.setText(" ");
+            lblTotalDia.setText("S/ 0.00");
+            lblCantidadDia.setText("0 ventas");
+            lblMasVendido.setText("Sin ventas registradas");
             return;
         }
 
-        lblResumen.setText("Ventas: " + reporte.getCantidadVentas()
-            + "   |   Total vendido: S/ " + String.format("%.2f", reporte.getTotalVendido())
-            + "   |   Efectivo: S/ " + String.format("%.2f", reporte.getTotalPorMetodo("Efectivo"))
-            + "   |   Yape: S/ " + String.format("%.2f", reporte.getTotalPorMetodo("Yape")));
+        lblTotalDia.setText("S/ " + String.format("%.2f", reporte.getTotalVendido()));
+        lblCantidadDia.setText(reporte.getCantidadVentas() + " venta(s)  |  " + reporte.getUnidadesVendidas() + " und.");
+        lblResumen.setText("Efectivo: S/ " + String.format("%.2f", reporte.getTotalPorMetodo("Efectivo"))
+                + "   |   Yape: S/ " + String.format("%.2f", reporte.getTotalPorMetodo("Yape")));
 
         ProductoVendido top = reporte.getProductoMasVendido();
-        lblMasVendido.setText("Producto más vendido: " + top.getNombre()
-            + " (" + top.getUnidades() + " unidades)");
+        if (top != null) {
+            lblMasVendido.setText(top.getNombre() + " (" + top.getUnidades() + " und.)");
+        } else {
+            lblMasVendido.setText("Sin datos");
+        }
     }
 
-    // Llena la tabla de ventas según el orden elegido en el combo
     private void llenarTablaVentas() {
         modeloVentas.setRowCount(0);
         if (reporte == null) {
@@ -192,7 +298,6 @@ public class PanelReporte extends JPanel {
         }
     }
 
-    // Tabla de solo lectura
     private DefaultTableModel crearModelo(String[] columnas) {
         return new DefaultTableModel(columnas, 0) {
             @Override
