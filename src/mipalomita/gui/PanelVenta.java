@@ -10,6 +10,13 @@ import mipalomita.pago.MetodoPago;
 import mipalomita.pago.PagoEfectivo;
 import mipalomita.pago.PagoYape;
 
+import mipalomita.bd.ProductoDAO;
+import mipalomita.bd.VentaDAO;
+import mipalomita.gestion.GuardadorBoleta;
+import mipalomita.modelo.Boleta;
+
+import java.sql.SQLException;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
@@ -19,6 +26,8 @@ public class PanelVenta extends JPanel implements ActionListener {
     private HistorialVentas historial;
     private Carrito carrito;
     private Runnable alCobrar;   // aviso a la ventana principal tras una venta
+    private VentaDAO ventaDAO = new VentaDAO();
+    private ProductoDAO productoDAO = new ProductoDAO();
 
     private JTextField txtCodigo;
     private JTextField txtCantidad;
@@ -213,19 +222,48 @@ public class PanelVenta extends JPanel implements ActionListener {
         // crear la venta y confirmarla
         Venta venta = new Venta(carrito, metodo, monto);
 
-        if (venta.confirmarVenta()) {
-            // Venta exitosa: mostrar la boleta y empezar un carrito nuevo
-            areaBoleta.setText(venta.getBoleta().generar());
-            historial.registrar(venta);
-            carrito = new Carrito();      // NO usar vaciar(): la venta guarda el carrito anterior
-            txtMonto.setText("");
-            actualizarVista();
-            if (alCobrar != null) {
-                alCobrar.run();           // la ventana refresca stock, historial y alertas
-            }
-        } else {
+        if (!venta.confirmarVenta()) {
             // venta fallida: el carrito se queda como estaba
             JOptionPane.showMessageDialog(null, "No se pudo cobrar: el monto no alcanza o no hay stock suficiente.");
+        }
+
+        // 1. Guardar la venta en la base de datos
+        int numero = venta.getBoleta().getNumero();
+        try {
+            ventaDAO.guardar(venta);
+        } catch (SQLException ex) {
+            // No se guardó, se deshace lo que hizo confirmarVenta()
+            for (ItemVenta i : venta.getCarrito().getItems()) {
+                i.getProducto().aumentarStock(i.getCantidad());
+            }
+            Boleta.setContador(numero - 1);
+            actualizarVista();
+            JOptionPane.showMessageDialog(null, "No se pudo guardar la venta en la base de datos:\n" + ex.getMessage());
+            return;
+        }
+
+        // 2. Actualizar el stock en la base de datos
+        try {
+            for (ItemVenta i : venta.getCarrito().getItems()) {
+                productoDAO.actualizarStock(i.getProducto().getCodigoProducto(), i.getProducto().getStock());
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(null, "La venta se guardó, pero no se pudo actualizar el stock en la base de datos:\n" + ex.getMessage());
+        }
+
+        // 3. Guardar la boleta en archivo .txt
+        if (!GuardadorBoleta.guardar(venta.getBoleta())) {
+            JOptionPane.showMessageDialog(null, "La venta se guardó, pero no se pudo escribir el archivo de la boleta.");
+        }
+
+        // Venta exitosa, mostrar la boleta y empezar un carrito nuevo
+        areaBoleta.setText(venta.getBoleta().generar());
+        historial.registrar(venta);
+        carrito = new Carrito();      // no se usa vaciar() ya que la venta guarda el carrito anterior
+        txtMonto.setText("");
+        actualizarVista();
+        if (alCobrar != null) {
+            alCobrar.run();           // la ventana refresca stock, historial y alertas
         }
     }
 

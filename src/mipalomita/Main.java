@@ -1,25 +1,53 @@
 package mipalomita;
 
+import mipalomita.bd.ProductoDAO;
+import mipalomita.bd.VentaDAO;
 import mipalomita.gestion.Bodega;
 import mipalomita.gestion.Inventario;
 import mipalomita.gui.VentanaPrincipal;
-import mipalomita.modelo.ProductoNoPerecible;
-import mipalomita.modelo.ProductoPerecible;
+import mipalomita.modelo.Boleta;
+import mipalomita.modelo.Producto;
+import mipalomita.modelo.Venta;
 
-import javax.swing.SwingUtilities;
-import java.time.LocalDate;
+import javax.swing.JOptionPane;
+import java.sql.SQLException;
+import java.util.ArrayList;
 
 public class Main {
     public static void main(String[] args) {
         Bodega bodega = new Bodega();
-        Inventario inv = bodega.getInventario();
+        Inventario inventario = bodega.getInventario();
 
-        inv.agregarProducto(new ProductoNoPerecible("A01", "Arroz", 4.50, 30, 10));
-        inv.agregarProducto(new ProductoNoPerecible("F01", "Fideos", 3.00, 12, 10));
-        inv.agregarProducto(new ProductoNoPerecible("G01", "Galletas", 1.50, 40, 10));
-        inv.agregarProducto(new ProductoPerecible("L01", "Leche", 4.20, 5, 8,
-                LocalDate.now().plusDays(3)));
+        ProductoDAO productoDAO = new ProductoDAO();
+        VentaDAO ventaDAO = new VentaDAO();
 
-        SwingUtilities.invokeLater(() -> new VentanaPrincipal(bodega).setVisible(true));
+        try {
+            //leer los productos de la base de datos y ponerlos en el inventario
+            ArrayList<Producto> productos = productoDAO.listarTodos();
+            for (int i = 0; i < productos.size(); i++) {
+                Producto p = productos.get(i);
+                inventario.agregarProducto(p);
+            }
+
+            //la numeración de boletas continúa desde la última guardada
+            int ultimoNumero = ventaDAO.obtenerUltimoNumero();
+            Boleta.setContador(ultimoNumero);
+
+            //leer las ventas guardadas y ponerlas en el historial
+            ArrayList<Venta> ventas = ventaDAO.cargarTodas(inventario);
+            for (int i = 0; i < ventas.size(); i++) {
+                Venta v = ventas.get(i);
+                bodega.getHistorial().registrar(v);
+            }
+
+        } catch (SQLException e) {
+            // Si no hay conexión, se avisa y el programa no abre
+            JOptionPane.showMessageDialog(null, "No se pudo conectar a la base de datos:\n" + e.getMessage());
+            return;
+        }
+
+        //abrir la ventana principal
+        VentanaPrincipal ventana = new VentanaPrincipal(bodega);
+        ventana.setVisible(true);
     }
 }
