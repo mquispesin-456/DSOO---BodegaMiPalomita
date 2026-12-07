@@ -11,6 +11,7 @@ public class VentanaPrincipal extends JFrame {
     private PanelProductos panelProductos;
     private PanelHistorial panelHistorial;
     private PanelAlertas panelAlertas;
+    private PanelReporte panelReporte;
 
     public VentanaPrincipal(Bodega bodega) {
         super("Bodega MiPalomita");
@@ -20,11 +21,13 @@ public class VentanaPrincipal extends JFrame {
         PanelVenta panelVenta = new PanelVenta(bodega.getInventario(), bodega.getHistorial());
         panelHistorial = new PanelHistorial(bodega.getHistorial());
         panelAlertas = new PanelAlertas(bodega.getInventario());
+        panelReporte = new PanelReporte();
 
         JTabbedPane pestanas = new JTabbedPane();
         pestanas.addTab("Productos", panelProductos);
         pestanas.addTab("Venta", panelVenta);
         pestanas.addTab("Historial", panelHistorial);
+        pestanas.addTab("Reporte", panelReporte);
 
         // Cada panel avisa cuando cambia algo; al cambiar de pestaña también se refresca todo
         panelProductos.setAlCambiar(this::refrescarTodo);
@@ -45,5 +48,7 @@ public class VentanaPrincipal extends JFrame {
         panelProductos.actualizarTabla();
         panelHistorial.actualizar();
         panelAlertas.actualizar();
+        panelReporte.actualizar();
     }
 }
+
